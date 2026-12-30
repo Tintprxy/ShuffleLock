@@ -1,0 +1,41 @@
+name: Package ShuffleLock
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build installable archive
+        run: |
+          git archive --format=zip -o ShuffleLock.zip HEAD shufflelock.koplugin/
+          unzip -t ShuffleLock.zip
+          unzip -p ShuffleLock.zip shufflelock.koplugin/main.lua | cmp - shufflelock.koplugin/main.lua
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShuffleLock-package
+          path: ShuffleLock.zip
+  release:
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ShuffleLock-package
+      - name: Publish tagged release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" ShuffleLock.zip --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "ShuffleLock $GITHUB_REF_NAME" \
+            --notes "Install ShuffleLock.zip from Assets. See the README for installation and testing notes. Kindle hardware testing is unverified."
