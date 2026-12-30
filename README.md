@@ -11,7 +11,7 @@ A KOReader plugin for the 2024 Kindle Colorsoft. Requires a Kindle where KOReade
 
 ### Kindle terminal
 
-Quit KOReader first. This requires curl with working HTTPS certificates and unzip. Replace OWNER with the GitHub account shown at the top of this repository. The command checks both common Kindle paths.
+Quit KOReader first. This requires curl with working HTTPS certificates and unzip. The command checks both common Kindle paths.
 
 ```sh
 (
@@ -21,7 +21,7 @@ Quit KOReader first. This requires curl with working HTTPS certificates and unzi
   cd "$base/plugins"
   tmp=$(mktemp /tmp/shufflelock.XXXXXX)
   trap 'rm -f "$tmp"' EXIT
-  curl -fL https://github.com/OWNER/ShuffleLock/releases/latest/download/ShuffleLock.zip -o "$tmp"
+  curl -fL https://github.com/Tintprxy/ShuffleLock/releases/latest/download/ShuffleLock.zip -o "$tmp"
   unzip -o "$tmp"
 )
 ```
