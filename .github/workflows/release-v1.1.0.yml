@@ -1,0 +1,59 @@
+name: Publish tested ShuffleLock v1.1.0 draft
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v1.1.0.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: shufflelock-release-1-1-0
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v1.1.0
+          persist-credentials: false
+      - name: Package and test a clean install
+        run: |
+          test "$(git rev-parse HEAD)" = ff15af8acd53c743d41505a2aed6cdd4bca7a55e
+          git archive --format=zip -o ShuffleLock.zip HEAD shufflelock.koplugin/
+          unzip -t ShuffleLock.zip
+          mkdir check
+          unzip -q ShuffleLock.zip -d check
+          test "$(ls -A check)" = shufflelock.koplugin
+          diff -r shufflelock.koplugin check/shufflelock.koplugin
+          cp test.lua test.py check/
+          python3 -m venv "$RUNNER_TEMP/testenv"
+          source "$RUNNER_TEMP/testenv/bin/activate"
+          python -m pip install --only-binary=:all: lupa Pillow
+          cd check
+          python test.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-zip
+          path: ShuffleLock.zip
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-zip
+      - name: Attach to the draft, publish and verify the public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          draft="repos/$GITHUB_REPOSITORY/releases/504582384"
+          gh api "$draft" > draft.json
+          jq -e '.draft and .tag_name == "v1.1.0" and (.body | contains("Kindle terminal"))' draft.json
+          digest=$(sha256sum ShuffleLock.zip | cut -d' ' -f1)
+          jq -r .body draft.json | sed "s/f2c6518330a7c6dab676fed27f8e960d91f8e553420387240ee36f16cc53e0c2/$digest/" > notes.md
+          gh release upload v1.1.0 ShuffleLock.zip --repo "$GITHUB_REPOSITORY"
+          gh api "$draft" --jq '.assets[] | select(.name == "ShuffleLock.zip") | .digest' | grep -Fx "sha256:$digest"
+          gh api --method PATCH "$draft" -F draft=false -f make_latest=true -F body=@notes.md --silent
+          curl -fsSL --retry 5 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/ShuffleLock.zip" -o public.zip
+          cmp ShuffleLock.zip public.zip
