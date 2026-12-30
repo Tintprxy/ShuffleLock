@@ -10,6 +10,7 @@ return function(data, w, h)
         local marker, len = data:byte(i+1), word(data,i+2)
         assert(len >= 2 and i+1+len <= #data, "bad JPEG segment")
         if marker == 192 or marker == 194 then
+            assert(data:byte(i+9) == 3, "expected three-component color JPEG")
             assert(word(data,i+5) == h and word(data,i+7) == w, "wrong image dimensions")
             local bb = assert(require("ui/renderimage"):renderImageData(data,#data,false), "decode failed")
             local valid = bb:getWidth() == w and bb:getHeight() == h

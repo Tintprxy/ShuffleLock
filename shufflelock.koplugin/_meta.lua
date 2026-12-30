@@ -1,5 +1,5 @@
 return {
     name = "shufflelock",
     fullname = "ShuffleLock",
-    description = "Prepare random photographs for the Kindle sleep screen.",
+    description = "Shuffle 50 weekly color photographs for the Kindle sleep screen.",
 }
