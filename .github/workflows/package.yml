@@ -6,36 +6,65 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency: package-${{ github.ref }}
 jobs:
   package:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build installable archive
+      - uses: actions/checkout@v4
+        with:
+          repository: koreader/koreader-base
+          ref: 6e4bc81af4e04f78d81677a323a780a71b29702a
+          path: base
+          persist-credentials: false
+      - name: Test clean install and updater
         run: |
           git archive --format=zip -o ShuffleLock.zip HEAD shufflelock.koplugin/
+          sha256sum ShuffleLock.zip > ShuffleLock.zip.sha256
           unzip -t ShuffleLock.zip
-          unzip -p ShuffleLock.zip shufflelock.koplugin/main.lua | cmp - shufflelock.koplugin/main.lua
+          unzip -q ShuffleLock.zip -d check
+          diff -r shufflelock.koplugin check/shufflelock.koplugin
+          cp test.py test.lua update_test.lua check/
+          python3 -m venv "$RUNNER_TEMP/testenv"
+          source "$RUNNER_TEMP/testenv/bin/activate"
+          python -m pip install --only-binary=:all: lupa Pillow
+          cd check
+          PACKAGE=../ShuffleLock.zip python test.py
       - uses: actions/upload-artifact@v4
         with:
           name: ShuffleLock-package
-          path: ShuffleLock.zip
+          path: |
+            ShuffleLock.zip
+            ShuffleLock.zip.sha256
   release:
     needs: package
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: ShuffleLock-package
-      - name: Publish tagged release
+      - name: Publish tested assets and verify public downloads
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" ShuffleLock.zip --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --title "ShuffleLock $GITHUB_REF_NAME" \
-            --notes "Install ShuffleLock.zip from Assets. See the README for installation and testing notes. Kindle hardware testing is unverified."
+          sha256sum -c ShuffleLock.zip.sha256
+          version=$(unzip -p ShuffleLock.zip shufflelock.koplugin/_meta.lua | sed -n 's/.*version = "\([0-9.]*\)".*/v\1/p')
+          test "$version" = "$GITHUB_REF_NAME"
+          digest=$(cut -d' ' -f1 ShuffleLock.zip.sha256)
+          gh release create "$version" ShuffleLock.zip ShuffleLock.zip.sha256 --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "ShuffleLock $version — Wallpaper Expansion Update" \
+            --notes "Choose multiple sources and categories, import local wallpapers offline, and customize fitting, color and refresh. Includes a verified updater with backup and rollback. Picsum remains the default. Chicago returned HTTP 403 in cloud checks. Commons search can be busy.
+
+          Extract ShuffleLock.zip into KOReader's plugins folder and restart. See README for Kindle terminal instructions and attribution. Tested in simulation against KOReader v2026.07.1 APIs. No Kindle hardware test.
+
+          SHA256: $digest"
+          for asset in ShuffleLock.zip ShuffleLock.zip.sha256; do
+            curl -fsSL --retry 5 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/$version/$asset" -o verified
+            cmp "$asset" verified
+          done

@@ -1,61 +1,79 @@
-# ShuffleLock 1.1.0
+# ShuffleLock 1.2.0 — Wallpaper Expansion Update
 
-A KOReader plugin for the 2024 Kindle Colorsoft. Requires a Kindle where KOReader controls the sleep screen. Amazon Special Offers and sleeping outside KOReader are unsupported. No server, account or Kindle system changes are needed.
+Rotate a private, offline collection on the 2024 Kindle Colorsoft while KOReader controls sleep. Designed for KOReader v2026.07.1. Amazon Special Offers and sleep outside KOReader are unsupported. No account or API key is required.
 
-## Install
+## Install or upgrade by USB
 
-1. Quit KOReader. Connect the Kindle by USB and find the KOReader folder containing `plugins` (often `koreader` or `extensions/koreader`).
-2. Extract the ZIP into that plugins folder. Check that `plugins/shufflelock.koplugin/main.lua` exists with no extra enclosing directory.
-3. Eject, start KOReader and open Tools → ShuffleLock. Check Plugin management if missing. Enable ShuffleLock (off by default).
-4. Connect Wi-Fi. The first collection starts automatically. Open **Tools → ShuffleLock** to check the photo count or choose **Download or resume collection**. You can sleep while it fills.
+1. Download [ShuffleLock.zip](https://github.com/Tintprxy/ShuffleLock/releases/download/v1.2.0/ShuffleLock.zip) and [ShuffleLock.zip.sha256](https://github.com/Tintprxy/ShuffleLock/releases/download/v1.2.0/ShuffleLock.zip.sha256). In the download directory run `sha256sum -c ShuffleLock.zip.sha256` or compare the ZIP's SHA-256 with the file.
+2. Quit KOReader. Back up any old plugin folder. Extract the ZIP into KOReader's `plugins` folder so you have `plugins/shufflelock.koplugin/main.lua`. Leave the settings directory in place.
+3. Eject, restart KOReader, then open **Tools → ShuffleLock**. Check Plugin management if missing. Enable ShuffleLock, connect Wi-Fi for Picsum or set up local folders below. New installations start disabled.
+4. Check **Collection management** for progress. Sleep can use the first validated image while the rest download. With only one image, native sleep alternates with it.
 
 ### Kindle terminal
 
-Quit KOReader first. This requires curl with working HTTPS certificates and unzip. The command checks both common Kindle paths.
+Quit KOReader first. Requires curl with trusted HTTPS certificates, sha256sum and unzip. Back up the old folder before overwriting.
 
 ```sh
 (
-  set -e
+  set -eu
   base=/mnt/us/koreader
   [ -d "$base/plugins" ] || base=/mnt/us/extensions/koreader
-  cd "$base/plugins"
-  tmp=$(mktemp /tmp/shufflelock.XXXXXX)
-  trap 'rm -f "$tmp"' EXIT
-  curl -fL https://github.com/Tintprxy/ShuffleLock/releases/latest/download/ShuffleLock.zip -o "$tmp"
-  unzip -o "$tmp"
+  test -d "$base/plugins"
+  work=$(mktemp -d /tmp/shufflelock.XXXXXX)
+  trap 'rm -f "$work/ShuffleLock.zip" "$work/ShuffleLock.zip.sha256"; rmdir "$work"' EXIT
+  cd "$work"
+  for f in ShuffleLock.zip ShuffleLock.zip.sha256; do
+    curl -fL "https://github.com/Tintprxy/ShuffleLock/releases/download/v1.2.0/$f" -o "$f"
+  done
+  sha256sum -c ShuffleLock.zip.sha256
+  unzip -o ShuffleLock.zip -d "$base/plugins"
 )
 ```
 
-Restart KOReader after a successful extraction. If the path or HTTPS check fails, use USB and the release asset named **ShuffleLock.zip**.
+Restart KOReader after extraction. Use USB if any command fails.
 
-## Update
+## Tools → ShuffleLock
 
-Quit KOReader and back up the old plugin folder outside plugins. Repeat the terminal installation or replace the plugin folder by USB with the latest release. Keep the settings folder in place to preserve preferences and cached photos. Restart KOReader and check Tools → ShuffleLock.
+- **Enable ShuffleLock** installs a temporary hook for ordinary sleep. Native KOReader handles messages, gesture lock, wake, cleanup, poweroff and restart. Avoid other plugins that replace Screensaver.setup.
+- **Wallpaper sources** toggles each provider. Only Picsum starts selected. To use local files offline, enter absolute paths such as `/mnt/us/Wallpapers`, one folder per line. Enable Local wallpaper folders and select Random or Local wallpapers. Disable online sources for local-only use. Folders are scanned directly, without recursion or symlinks to individual files. Originals stay in place. Use a separate folder outside the plugin and its private cache.
+- **Image categories** allows multiple choices in Photography, Space, Artwork and Other. Select all includes Random. Clear selections stops new imports until you pick a category. Edit custom search keywords saves a single query and selects it. Keywords go to compatible online sources. Avoid personal data.
+- **Wallpaper preferences** defaults to portrait, color, center crop, 50 images, seven days, Wi-Fi only and duplicate prevention. Choose landscape or square, fit with white borders or stretch. Color accepts color-encoded images, which may still look monochrome. Either also accepts single-channel originals. Grayscale converts on import. KOReader's final stretch and auto-rotate options still apply. Disable both to keep the prepared aspect ratio.
+- **Collection management** shows counts and last completion, starts or resumes a refresh immediately, clears cached copies, or restores a previous plugin backup. Choose 1, 5, 10, 20 or 50 images. Use a target no larger than your eligible local library. Automatic refresh intervals are 1, 3, 7, 14 or 30 days from completion. Manual only waits for your request.
+- **Current wallpaper information** shows the last selected cached wallpaper's title, creator, source, credit and processing preferences where available. Older cached images have limited metadata.
+- **Check for updates** reads GitHub's latest stable release, presents notes and asks before downloading. **Installed version** shows the loaded plugin. The updater checks size, GitHub SHA-256 digest or release hash, and the checksum asset when present. On KindleHF, LuaSec verifies the CA chain and LibreSSL checks the hostname. Certificate or checksum errors stop installation.
+- **Restore previous screensaver settings** disables rotation and removes the hook. ShuffleLock does not write native screensaver settings.
 
-## Settings and behavior
+### Collections and recovery
 
-- Lorem Picsum is the sole provider. Requests send the image size and a random query value over HTTPS to Picsum and its CDN. Photos are random and may be unsuitable for public display.
-- **50 photos per week** is the default, including on upgrade from 1.0. Existing cache entries count toward the first collection. The seven-day clock starts when the collection is complete. Wi-Fi connections during that period leave a complete set unchanged. A missing or damaged file can be replaced early.
-- After 168 hours, ShuffleLock starts a replacement while awake and connected. If offline, the current collection keeps working. Each replacement ID must differ from all current and incoming IDs. Downloads resume after interruption. The old collection is removed only after the new one is complete. Allow temporary space for up to 100 JPEGs (6 MiB limit each).
-- ShuffleLock draws without replacement and reshuffles after each pass. The last photo cannot start the next pass. The first collection is available as it fills. With only one photo, native sleep alternates with it. With none, native sleep is used.
-- Download or resume collection respects the seven-day interval. Manual only disables automatic updates. Smaller collections are optional. Changing the size cancels a staged refresh. Clear the cache to start fresh on the next wake or manual request.
-- Wi-Fi only checks KOReader's interface and address status. ShuffleLock never switches Wi-Fi on. It checks again after wake and listens for NetworkConnected. Turning the option off allows a request on any available route, including a failed attempt when offline.
-- Portrait asks Picsum to crop and scale to the physical screen aspect using KOReader's short and long pixel dimensions. Landscape swaps dimensions. Square uses the short side. Changes affect future downloads. KOReader's sleep screen stretch and auto-rotate settings govern final fit. Disable both for letterboxing. The original color JPEG bytes are retained. Single-channel grayscale JPEGs are rejected. Some three-channel photos may still look monochrome. Enable color rendering in KOReader if needed.
-- Download and decoder checks run in a child process. Sleep never waits for a download. Late results may be used on a later sleep. Only complete, size-bounded baseline or progressive JPEGs that pass decoder and dimension checks are admitted. Cache hits are checked against saved file size and modification time. Treat the cache as private, since this cannot detect every form of corruption. Native KOReader still decodes and paints the selected file at sleep.
-- Clear wallpaper cache removes ShuffleLock photos. Restore previous screensaver settings disables the plugin and removes its runtime hook. It never writes KOReader's screensaver or book settings. Native message and gesture lock behavior remains in effect. Avoid other plugins replacing Screensaver.setup.
+The deck shuffles without replacement and avoids consecutive repeats. A change to content, size or rendering starts a new batch and discards pending copies. A full replacement must pass validation before replacing the active collection. Offline or failed downloads leave it available. No usable image means native sleep. Duplicate checks use provider IDs and SHA-256 of original bytes. Local files may be reused across batches. Narrow searches can run out of new results. Try more categories or a smaller collection.
 
-## Compatibility and testing
+Downloads and image processing run in a child process while awake. Sleep and authentication make no network calls through ShuffleLock. Wi-Fi only checks KOReader's radio and address status. Turning it off permits other routes. Automatic downloads never turn on Wi-Fi. Requests are sequential with pauses, per-source cooldowns and backoff. Busy, throttled or malformed responses can delay completion. Each input is limited to 6 MiB, 12 megapixels and 8192 pixels per side. Local JPEG and PNG are supported. Files must decode and match dimensions. Cached files are checked by size and modification time. Allow space for two collections, up to 100 files by default.
 
-Reviewed [Kindle sleep handling](https://github.com/koreader/koreader/blob/v2026.07.1/frontend/device/kindle/device.lua), [screensaver](https://github.com/koreader/koreader/blob/v2026.07.1/frontend/ui/screensaver.lua), [network manager](https://github.com/koreader/koreader/blob/v2026.07.1/frontend/ui/network/manager.lua), [KOSync menu and events](https://github.com/koreader/koreader/blob/v2026.07.1/plugins/kosync.koplugin/main.lua) and Wallabag HTTP usage for v2026.07.1. Kindle sets up the screen before suspend, so a temporary Lua wrapper supplies image fields during ordinary sleep. Recheck this internal API on upgrades.
+Keep `settings/shufflelock.lua` and `settings/shufflelock/` private. The former stores preferences, paths, queries, attribution and collection state. The latter holds disposable copies. Upgrades retain v1.1 preferences and photos. Legacy rotating caches migrate to a first 50-image collection.
 
-Host tests use LuaJIT with mocked KOReader, worker scheduling and HTTP, real temporary files and Pillow JPEG decoding. No hardware or live Picsum verification. The build network blocked Picsum. To rerun, put test.py and test.lua beside the plugin directory, install lupa and Pillow, then run `python test.py`.
+The updater validates a staged archive, renames the installed directory to `shufflelock.koplugin.backup-<number>` and swaps in the new directory. A failed swap attempts immediate restoration. Accept the restart prompt after success. For USB recovery, quit KOReader, move a broken installation aside and rename the latest intact backup to `shufflelock.koplugin`. Keep space for backups.
 
-On Kindle, record the current sleep mode and book position. Wait for 50 photos. Verify color, orientation and wake responsiveness. Wake repeatedly offline and check for distinct images. Reconnect Wi-Fi before seven days and verify that the completed collection stays unchanged. Try sleeping immediately after fetch and with Wi-Fi connected without internet. Check that sleep still works. Clear the cache offline and confirm normal sleep. Restore settings, reopen the book and verify progress and the original sleep mode. Search KOReader's crash.log for ShuffleLock on errors. If startup fails, quit KOReader and remove the plugin directory.
+## Sources and reuse
 
-## Uninstall
+Selection is random among compatible enabled sources, then among their selected terms. Random adds unfiltered Picsum, local files and a random supported topic for search providers. For strict topic searches, deselect Random. Results depend on provider metadata and may be unsuitable for public display.
 
-Restore settings and clear the cache, quit KOReader and remove `plugins/shufflelock.koplugin`. Optionally remove only `settings/shufflelock/`, `settings/shufflelock.lua` and its backup, if present, under KOReader's data folder.
+| Source | Queries and rights |
+| --- | --- |
+| [Lorem Picsum](https://picsum.photos/) | Random only. Screen-size JPEG or list and ID endpoints. [Unsplash license](https://unsplash.com/license) permits personal downloading and modification. Credit photographers when possible. Do not compile a competing service. |
+| [Wikimedia Commons](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia) | Photography, Space, Artwork and keywords via MediaWiki search and imageinfo. Only JPEGs labeled public domain, CC0, or supported CC BY / BY-SA with artist. Keep the artist, title, source and license link and note edits if sharing. Share adaptations under the applicable ShareAlike license. [API usage rules](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines). |
+| [NASA Image and Video Library](https://images.nasa.gov/) | Space and keywords via image search. For personal, noncommercial informational use. Only selected NASA and NASA/JPL credit lines, with copyright and branding exclusions. Retain NASA or Courtesy NASA/JPL-Caltech credit. No endorsement implied. Check [NASA guidance](https://www.nasa.gov/nasa-brand-center/images-and-media/) and [JPL policy](https://www.jpl.nasa.gov/jpl-image-use-policy/) before reuse. |
+| [Art Institute of Chicago](https://github.com/art-institute-of-chicago/data-aggregator/blob/master/docs/.sections/preface.md) | Artwork and keywords via public-domain search and 843-pixel IIIF images. CC0 works only. Anonymous API limit of 60 requests per minute. Search batches are reused. Cloud checks received HTTP 403 on both endpoints. Opt in only where accessible. |
+| [The Met Open Access](https://www.metmuseum.org/policies/image-resources) | Artwork and keywords via [v1.1 search and v1 object records](https://metmuseum.github.io/). Only public-domain records with museum image URLs. CC0. Credit the artist and museum when possible. |
+| Local folders | Random or Local wallpapers. No online search or upload. Use images you have permission to display. Clearing the cache removes copies only. |
 
-## Adding providers
+Use downloaded images for your own offline display. No wallpapers are bundled. Metadata can be incomplete. Check the original record for third-party rights, privacy and trademarks before sharing. Online services see your IP, request details and search terms. The updater contacts GitHub only on request.
 
-Register a module in main.lua's providers table and add its key and label to the provider menu. Implement fetch(width, height, nonce) returning a stable numeric ID string and a bounded JPEG byte string. Handle authentication, attribution, redirect policies and licensing for each service before enabling it. Extend stale-file cleanup for its filename prefix.
+## Verification and development
+
+Live cloud probes retrieved Picsum photos and metadata, Commons search and thumbnails, NASA search and images, and Met search, object and image responses. Commons also returned temporary busy errors. Chicago was tested with simulated responses after the HTTP 403 challenge. Availability varies by network.
+
+Run on Linux with Python, Pillow, lupa, libcrypto.so.3 and libarchive.so.13. Set `KOREADER_BASE` to a checkout of [koreader-base at 6e4bc81](https://github.com/koreader/koreader-base/tree/6e4bc81af4e04f78d81677a323a780a71b29702a), then run `python test.py`. Set `PACKAGE` to test a specific release ZIP. The suite uses LuaJIT, KOReader's archive reader and BlitBuffer, real files and simulated UI, HTTP, JPEG codec, process scheduling, lock and wake behavior.
+
+**No physical Kindle test performed.** On a Colorsoft, verify password entry, failed unlock, offline rotation, sleep during a download, image rendering, verified TLS, restart and rollback before relying on this build. The [v2026.07.1 screensaver](https://github.com/koreader/koreader/blob/v2026.07.1/frontend/ui/screensaver.lua) hook uses internal APIs.
+
+Updater and installer adapted from [Tintprxy/CustomKoCharms](https://github.com/Tintprxy/CustomKoCharms/tree/892625c) under AGPL-3.0-only. See the included [license](https://github.com/Tintprxy/ShuffleLock/blob/main/shufflelock.koplugin/LICENSE) and [source](https://github.com/Tintprxy/ShuffleLock).
